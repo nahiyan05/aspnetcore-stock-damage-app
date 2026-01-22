@@ -1,0 +1,262 @@
+﻿@model StockDamageApp.ViewModels.StockDamageVM
+@{
+    ViewData["Title"] = "Stock Damage";
+}
+
+<div class="container mt-3">
+    <h4>Stock Damage</h4>
+
+    <div class="row">
+        <div class="col-md-6">
+            <label>Date</label>
+            <input class="form-control" value="@Model.Date" readonly />
+
+            <label class="mt-2">Voucher No</label>
+            <input id="txtVoucher" class="form-control" value="@Model.VoucherNo" readonly />
+
+            <label class="mt-2">Warehouse Name</label>
+            <select id="ddlWarehouse" class="form-control">
+                <option value="">--Select--</option>
+                @foreach (var g in Model.Godowns)
+                {
+                    <option value="@g.Value">@g.Text</option>
+                }
+            </select>
+
+            <label class="mt-2">Item Name</label>
+            <select id="ddlItem" class="form-control">
+                <option value="">--Select--</option>
+                @foreach (var it in Model.Items)
+                {
+                    <option value="@it.Value">@it.Text</option>
+                }
+            </select>
+
+            <div class="row mt-2">
+                <div class="col-md-6">
+                    <label>Item Code</label>
+                    <input id="txtItemCode" class="form-control" readonly />
+                </div>
+                <div class="col-md-6">
+                    <label>Unit</label>
+                    <input id="txtUnit" class="form-control" readonly />
+                </div>
+            </div>
+
+            <div class="row mt-2">
+                <div class="col-md-6">
+                    <label>Batch No</label>
+                    <input id="txtBatch" class="form-control" value="NA" readonly />
+                </div>
+                <div class="col-md-6">
+                    <label>Stock</label>
+                    <input id="txtStock" class="form-control" readonly />
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <label>Currency</label>
+            <select id="ddlCurrency" class="form-control">
+                <option value="">--Select--</option>
+                @foreach (var c in Model.Currencies)
+                {
+                    <option value="@c.Value">@c.Text</option>
+                }
+            </select>
+
+            <label class="mt-2">Exchange Rate (in BDT)</label>
+            <input id="txtExchangeRate" class="form-control" readonly />
+
+            <div class="row mt-2">
+                <div class="col-md-6">
+                    <label>Quantity</label>
+                    <input id="txtQty" class="form-control" />
+                </div>
+                <div class="col-md-6">
+                    <label>Rate</label>
+                    <input id="txtRate" class="form-control" />
+                </div>
+            </div>
+
+            <label class="mt-2">Amount (in BDT)</label>
+            <input id="txtAmountBDT" class="form-control" readonly />
+
+            <label class="mt-2">Total Amount</label>
+            <input id="txtTotal" class="form-control" readonly />
+
+            <label class="mt-2">Dr A/C Head</label>
+            <input class="form-control" value="@Model.DrACHead" readonly />
+
+            <label class="mt-2">Employee Name</label>
+            <select id="ddlEmployee" class="form-control">
+                <option value="">--Select--</option>
+                @foreach (var e in Model.Employees)
+                {
+                    <option value="@e.Value">@e.Text</option>
+                }
+            </select>
+
+            <label class="mt-2">Comments</label>
+            <textarea id="txtComments" class="form-control"></textarea>
+
+            <button id="btnAdd" class="btn btn-secondary mt-3" type="button">Add</button>
+        </div>
+    </div>
+
+    <hr />
+
+    <table class="table table-bordered" id="tblTemp">
+        <thead>
+            <tr>
+                <th>Warehouse</th>
+                <th>Item</th>
+                <th>Item Code</th>
+                <th>Batch</th>
+                <th>Currency</th>
+                <th>Qty</th>
+                <th>Rate</th>
+                <th>Amount</th>
+                <th>ExRate</th>
+                <th>Total</th>
+                <th>Delete</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <button id="btnSave" class="btn btn-primary" type="button">Save</button>
+</div>
+
+@section Scripts {
+    <script>
+        let rows = [];
+
+        function calc() {
+            const qty = parseFloat($("#txtQty").val()) || 0;
+            const rate = parseFloat($("#txtRate").val()) || 0;
+            const amount = qty * rate;
+
+            const exRate = parseFloat($("#txtExchangeRate").val()) || 0;
+            const total = amount * exRate;
+
+            $("#txtAmountBDT").val(amount.toFixed(2));
+            $("#txtTotal").val(total.toFixed(2));
+        }
+
+        $("#ddlItem").change(function () {
+            const id = $(this).val();
+            if (!id) return;
+
+            $.get("/StockDamage/GetItemInfo", { id }, function (data) {
+                if (!data.ok) return;
+                $("#txtItemCode").val(data.subItemCode);
+                $("#txtUnit").val(data.unit);
+                $("#txtStock").val(data.stockQty);
+            });
+        });
+
+        $("#ddlCurrency").change(function () {
+            const id = $(this).val();
+            if (!id) return;
+
+            $.get("/StockDamage/GetCurrencyRate", { id }, function (data) {
+                if (!data.ok) return;
+                $("#txtExchangeRate").val(data.rate);
+                calc();
+            });
+        });
+
+        $("#txtQty, #txtRate").on("keyup change", calc);
+
+        $("#btnAdd").click(function () {
+            if (!$("#ddlWarehouse").val() || !$("#ddlItem").val() || !$("#ddlCurrency").val()) {
+                alert("Select Warehouse, Item and Currency first!");
+                return;
+            }
+
+            const godown = $("#ddlWarehouse").val();
+            const itemName = $("#ddlItem option:selected").text();
+            const itemCode = $("#txtItemCode").val();
+            const currency = $("#ddlCurrency option:selected").text();
+
+            const qty = parseFloat($("#txtQty").val()) || 0;
+            const rate = parseFloat($("#txtRate").val()) || 0;
+            const amount = parseFloat($("#txtAmountBDT").val()) || 0;
+            const exRate = parseFloat($("#txtExchangeRate").val()) || 0;
+            const total = parseFloat($("#txtTotal").val()) || 0;
+
+            if (qty <= 0 || rate <= 0) {
+                alert("Quantity and Rate must be > 0");
+                return;
+            }
+
+            const obj = {
+                godownName: godown,
+                subItemName: itemName,
+                subItemCode: itemCode,
+                batchNo: "NA",
+                currencyName: currency,
+                quantity: qty,
+                rate: rate,
+                amountBDT: amount,
+                exchangeRate: exRate,
+                totalAmount: total
+            };
+
+            rows.push(obj);
+            const idx = rows.length - 1;
+
+            $("#tblTemp tbody").append(`
+                <tr data-index="${idx}">
+                  <td>${godown}</td><td>${itemName}</td><td>${itemCode}</td><td>NA</td>
+                  <td>${currency}</td><td>${qty}</td><td>${rate}</td><td>${amount}</td><td>${exRate}</td><td>${total}</td>
+                  <td><button type="button" class="btn btn-danger btn-sm btnDel">X</button></td>
+                </tr>
+            `);
+
+            $("#txtQty").val("");
+            $("#txtRate").val("");
+            $("#txtAmountBDT").val("");
+            $("#txtTotal").val("");
+        });
+
+        $(document).on("click", ".btnDel", function () {
+            const tr = $(this).closest("tr");
+            const idx = tr.data("index");
+            rows[idx] = null;
+            tr.remove();
+        });
+
+        $("#btnSave").click(function () {
+            const cleanRows = rows.filter(x => x != null);
+
+            if (cleanRows.length === 0) {
+                alert("No rows to save!");
+                return;
+            }
+
+            const payload = {
+                voucherNo: $("#txtVoucher").val(),
+                employeeName: $("#ddlEmployee").val(),
+                comments: $("#txtComments").val(),
+                rows: cleanRows
+            };
+
+            $.ajax({
+                url: "/StockDamage/Save",
+                method: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(payload),
+                success: function (res) {
+                    alert(res.msg);
+                    if (res.ok) location.reload();
+                },
+                error: function (xhr) {
+                    console.log(xhr.responseText);
+                    alert("Save failed. Check console/server error.");
+                }
+            });
+        });
+    </script>
+}
